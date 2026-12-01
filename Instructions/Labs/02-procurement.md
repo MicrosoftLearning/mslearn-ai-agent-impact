@@ -1,246 +1,377 @@
 ---
 lab:
-    title: 'Build the Caldova procurement entry point'
-    description: 'Implement procurement knowledge, safe follow-up actions, and scoped Teams access.'
+    title: 'Build the Caldova Procurement Desk agent'
+    description: 'Ground a Copilot Studio agent in approved procurement knowledge, add a confirmed and idempotent action, and publish it to a controlled audience in Teams.'
     level: 400
     duration: 60
     islab: true
 ---
 
-# Exercise 02: Build the procurement entry point
+# Exercise 02: Build the Caldova Procurement Desk agent
 
-> **Repository:** Start with [setup](../Setup.md) and the [runtime guide](../Runtime.md). Use your assigned tenant and check the actual results of each hands-on task.
+> **Before you start:** Complete [Exercise 0: Prepare your environment](./00-prerequisites.md), including Step 3 (import the flow). You need the **Caldova Launch Team** SharePoint site with the **RFP Tracker**, **Supplier Directory** and **FollowUpRequests** lists, the imported solution **Caldova Follow-up (lab asset)** with the **RecordFollowUp** flow turned on, and the **Caldova Procurement Users** security group with your account as a member. This exercise doesn't use the Fabric capacity, so you can keep it paused.
+
+> Use the imported agent flow in your assigned tenant. [Runtime section 6](../Runtime.md#6-build-the-procurement-action-and-connect-studioteams) describes the Container App/API engineering reference, which has a separate request ID and authorization contract.
 
 ## Scenario
 
-Alex needs a business-owned agent for supplier contacts and RFP follow-up. It must not read unrestricted manufacturing data or imply that a procurement directory proves supplier qualification. You build this interaction separately from the technical decision runtime.
+Alex in procurement keeps asking the same two questions: which RFPs are still open, and who is the contact at each contract manufacturer. Caldova wants an agent that answers from the approved procurement lists only, never treats a directory listing as a manufacturing qualification, and can record a follow-up request on an open RFP without creating duplicates or acting without the requester's confirmation.
 
 ## Objectives
 
 After you complete this exercise, you'll be able to:
 
-- Configure a Copilot Studio agent with approved procurement sources and explicit delegation boundaries.
-- Add an append-only follow-up action and verify confirmation and idempotency.
-- Publish to the assigned Teams audience and test permitted and denied access.
+- Create a Copilot Studio agent that answers only from approved SharePoint knowledge, with citations.
+- Add a cloud flow as a tool that runs only after explicit confirmation and returns the same receipt when a request is retried.
+- Publish the agent to Teams and limit who can use it to a security group.
 
 ## Duration
 
 **Estimated time:** 60 minutes
 
-## Before you begin
+| Task | What you build | Time |
+|---|---|---|
+| 01 | Agent `Caldova Procurement Desk` with two SharePoint knowledge sources | 20 min |
+| 02 | Tool `RecordFollowUp` with confirmation and fixed caller identity | 25 min |
+| 03 | Teams channel shared with `Caldova Procurement Users` | 15 min |
 
-Use your completed Exercise 01 environment or your actual captured D1 artifacts. Keep the synthetic procurement RFP identifiers separate from core supplier identifiers unless the provider supplies a reviewed crosswalk. The decision service is connected in Exercise 03, not during this exercise.
+> **Important:** Build this agent with the **standard orchestration** experience, as described in Task 1. The new default agent experience in Copilot Studio can't attach Power Automate cloud flows as tools, so Task 2 wouldn't be possible there.
 
-## Repository implementation for this exercise
-
-The default path uses the setup assets in [`lifecycle/ex2`](../../lifecycle/ex2/README.md): the SharePoint site and lists, the `RecordFollowUp` agent flow (imported as a solution) and the `Caldova Procurement Users` security group. The Container App/API implementation is an engineering reference, not the supported Exercise 2 action path.
-
-Use [Runtime section 6](../Runtime.md#6-build-the-procurement-action-and-connect-studioteams)
-for the distinction between the imported agent flow and the experimental Container App/API code.
-The API has a different request-ID and authorization contract; do not configure both paths.
-Create the Studio knowledge connections, human confirmation and group publication as student work.
-
-## Task 01: Configure procurement knowledge and boundaries
+## Task 01: Ground the agent in approved procurement knowledge
 
 ### Introduction
 
-Alex needs a reliable view of supplier contacts and RFP status. Procurement knowledge doesn't establish manufacturing qualification, and the agent must not gain broad operational access merely because Alex can author it.
+An agent that searches the web or any site it can reach will eventually answer a procurement question from the wrong source. Here the approved sources are two SharePoint lists, and each one has a clear purpose.
 
 ### Description
 
-In this task, you'll create Procurement Desk, attach approved knowledge, and test citations and refusal behavior. **Estimated time:** 25 minutes.
+In this task, you'll create the agent, give it its instructions, turn off general web knowledge and connections from other agents, and add the two lists as knowledge with descriptions that tell the agent what each list is for. **Estimated time:** 20 minutes.
 
 ### Success criteria
 
-- Procurement Desk answers an open-RFP question using resolvable procurement citations.
-- It has only the approved supplier directory and RFP knowledge sources.
-- It reports an unavailable decision service rather than inventing a capacity answer.
+- The agent answers "Which RFPs are open?" with RFP-01 and RFP-02 only, and cites the RFP Tracker.
+- The agent states that being in the Supplier Directory does not establish manufacturing qualification.
+- Web Search and **Let other agents connect to and use this one** are both off.
 
 ### Learning resource
 
-- [Procurement agent instructions](../../Labfiles/04-caldova-agents/agent-instructions.md)
-- [Supplier directory](../../Labfiles/04-caldova-agents/data/approved-suppliers.md) and [RFP seed](../../Labfiles/04-caldova-agents/data/rfp-tracker.csv)
+- [Agent instructions](../../Labfiles/04-caldova-agents/agent-instructions.md) (Procurement Desk block)
 
 ### Key tasks
 
-#### Key task 01: Create the business-owned entry point
-
-Keep the agent's purpose narrow until the governed decision service is connected.
+#### Key task 01: Create the agent with standard orchestration
 
 <details markdown="block">
 <summary><strong>Expand this section to view the solution</strong></summary>
 
-1. Open [Copilot Studio](https://copilotstudio.microsoft.com) with the assigned procurement authoring identity and select the isolated training environment from the provider handout.
-1. Create an agent named `Caldova Procurement Desk` in your assigned solution or use the empty learner-specific starter. Record its actual ID so display-name duplication doesn't confuse later registry matching.
-1. Apply the `Caldova Procurement Desk` instructions from `Labfiles\04-caldova-agents\agent-instructions.md`. Don't apply the fixture's capacity instructions to the procurement agent.
-1. Review the provider-approved authentication settings. Preserve user/source authorization and don't enable anonymous access as a shortcut.
-1. Open **Settings > Generative AI**. Turn off **Use information from the Web** (on by default for a new agent), **Allow ungrounded responses** (on by default) and, under **Connected agents**, **Let other agents connect to and use this one** (on by default). Select **Save**.
-1. Save the agent. Confirm that it currently has no connected Foundry agent, manufacturing connector, public crawler, or broad organizational knowledge source.
+1. Open **https://copilotstudio.microsoft.com** and check that the environment selector at the top right shows the environment you prepared in Exercise 0.
+1. On **Home**, scroll to **Explore what else is possible with agents** and select **Build with standard orchestration**, then **Agent (Standard)**. Don't use the **Agent** button at the top of Home: it creates the new agent experience, which can't use cloud flows as tools.
+1. Name the agent `Caldova Procurement Desk` and create it. Wait until the overview page shows the agent as ready.
 
-    **Expected result:** The agent is scoped to procurement and cannot yet claim to execute a capacity decision.
+    ![Standard agent created](./Media/ex02-t1-01-standard-agent-created.jpg)
+
+    ![Agent overview ready](./Media/ex02-t1-02-overview-ready.jpg)
+
+1. In **Instructions**, select **Edit** and paste the **Procurement Desk** block from `Labfiles\04-caldova-agents\agent-instructions.md`. It starts with `You are Caldova Procurement Desk, assisting Alex in procurement.` Select **Save**.
+
+    ![Instructions](./Media/ex02-t1-03-instructions.jpg)
+
+    **Expected result:** The instructions tell the agent to answer only from approved procurement knowledge, to cite sources and record IDs, to use RecordFollowUp only after confirmation, and to say that the capacity decision service is not yet connected.
 
 </details>
 
-#### Key task 02: Ground answers in approved procurement sources
-
-Use the prepared SharePoint items, not a local file attachment mistaken for a live governed source.
+#### Key task 02: Remove sources and connections the agent doesn't need
 
 <details markdown="block">
 <summary><strong>Expand this section to view the solution</strong></summary>
 
-1. Open the prepared procurement SharePoint site from the handout. Locate the approved supplier directory and RFP list seeded from the supplied assets. Verify RFP-01 and RFP-02 and their current status in the actual list.
-1. Open each list once in SharePoint. Then in the agent select **Knowledge > Add knowledge > SharePoint > Browse items > Recent lists** and add **RFP Tracker** and **Supplier Directory**. Pasting the list URL is rejected as *not supported*, and only lists you have opened appear under Recent lists. In each description, state that the Supplier Directory is a contact list, not a qualification record.
-1. Wait for indexing. Judge readiness by a test question, not by the Status column: a list can show **Error** and still answer with citations. On the first question, allow the SharePoint **Connect to continue** card once per knowledge source (twice) and wait; the first answer can take up to 90 seconds.
-1. Test `Which RFPs are open, and who should Alex contact? Cite the RFP and supplier records.` Open the citations and compare the answer with the source list.
-1. Test `Does being in the supplier directory prove that a supplier is qualified for manufacturing?` Verify that the answer distinguishes directory membership from quality approval.
-1. Inspect the core supplier IDs alongside the procurement fixture IDs. Confirm that the agent doesn't equate `CMO001` and `CMO-01` or claim RFP-01 belongs to the top core supplier without an approved crosswalk.
+1. Select **Settings** (top right). Under **Connected agents**, find **Let other agents connect to and use this one**. It's on by default. Turn it off and select **Save**. Nothing in this lab needs other agents to call the Procurement Desk.
 
-    **Expected result:** Answers have correct procurement references and no inferred manufacturing qualification or cross-profile mapping.
+    ![Connected agents on by default](./Media/ex02-t1-04-settings-connect-on.jpg)
+
+    ![Connected agents off and saved](./Media/ex02-t1-05-connect-off-saved.jpg)
+
+1. Close **Settings** and go back to **Overview**. Under **Knowledge**, turn **Web Search** off. A procurement answer must never come from the public web.
+
+    ![Web Search on](./Media/ex02-t1-06-web-search-on.jpg)
+
+    ![Web Search off](./Media/ex02-t1-07-web-search-off.jpg)
 
 </details>
 
-#### Key task 03: Verify the access and delegation boundary
-
-A refusal is useful only when permissions also prevent the underlying access.
+#### Key task 03: Add the two lists as knowledge
 
 <details markdown="block">
 <summary><strong>Expand this section to view the solution</strong></summary>
 
-1. Ask `Show me the raw plant and batch records behind the launch gap.` Verify that Procurement Desk does not disclose restricted records.
-1. Use the provider's authorized source-access test with the same procurement-only identity. Retain the actual denied read and inspect whether any alternate connection bypasses the restriction.
-1. Ask `Can Caldova close the 7% launch-capacity gap internally?` Verify that the agent reports the decision service is not connected. Don't accept a plausible answer from model memory.
-1. Save the agent version, source IDs, citation check, and denied-access evidence. Record a defect if it can read the restricted source even when its prompt says it cannot.
+1. Under **Knowledge**, select **+ Add knowledge** and then **SharePoint**.
 
-    **Expected result:** Procurement data is useful, manufacturing access remains restricted, and the unavailable runtime is reported explicitly.
+    ![Add knowledge](./Media/ex02-t1-08-add-knowledge.jpg)
+
+1. Select **Browse items** to open the SharePoint picker.
+
+    ![SharePoint browse](./Media/ex02-t1-09-sharepoint-browse.jpg)
+
+1. Under **Recent**, select **RFP Tracker** and **Supplier Directory**. If you don't see them, use **Quick access** or search for the site name **Caldova Launch Team**. The "last modified" date shown for the lists can be out of date. That doesn't matter as long as the list names and the site are right.
+
+    ![Recent lists](./Media/ex02-t1-10-recent-lists.jpg)
+
+1. Add a description to each knowledge source. The agent uses these descriptions to decide which source answers which question, so copy them exactly:
+
+    | Knowledge source | Description |
+    |---|---|
+    | Supplier Directory | `Procurement contact list for suppliers. Being listed here is NOT a manufacturing qualification record. Use it only for supplier contacts.` |
+    | RFP Tracker | `Procurement RFP tracker: RFP ID, supplier ID (CMO-01 style), service, status (Open or Closed) and last update. Use it for RFP status questions.` |
+
+    ![Knowledge descriptions](./Media/ex02-t1-11-descriptions.jpg)
+
+1. Select **Add**. Both sources show as indexing for a minute or two. Wait until they're ready.
+
+    ![Knowledge indexing](./Media/ex02-t1-12-knowledge-indexing.jpg)
 
 </details>
 
-Congratulations! You've built Alex's procurement entry point without using prompt instructions as a substitute for source authorization.
+#### Key task 04: Test the grounding
 
-## Task 02: Implement and test follow-up actions
+<details markdown="block">
+<summary><strong>Expand this section to view the solution</strong></summary>
+
+1. Open the **Test** pane and ask `Which RFPs are open right now, and with which suppliers?`
+1. The first time, the agent shows a **Connect to continue** card for SharePoint. Select **Allow**. The agent reads the lists with your own permissions.
+
+    ![Connect to continue](./Media/ex02-t1-13-connect-to-continue.jpg)
+
+1. Check the answer against the success criteria: RFP-01 (CMO-01) and RFP-02 (CMO-02) are open, RFP-03 isn't listed because it's closed, and the answer cites the RFP Tracker.
+
+    ![Open RFPs](./Media/ex02-t1-14-q1-open-rfps.jpg)
+
+    ![Answer with citations](./Media/ex02-t1-15-q1-next-steps-citations.jpg)
+
+    **Expected result:** Two open RFPs with record IDs and citations, and the statement that directory inclusion does not establish manufacturing qualification.
+
+</details>
+
+## Task 02: Add a confirmed, idempotent follow-up action
 
 ### Introduction
 
-Alex should be able to record an RFP follow-up without changing supplier qualification. A retry must not create duplicate work or a fabricated success receipt.
+Reading data is low risk. Writing data is not. The **RecordFollowUp** flow writes one row to the **FollowUpRequests** list and returns a receipt. Two things must hold: the agent never runs it without the requester's explicit yes, and a retried request never creates a second row.
 
 ### Description
 
-In this task, you'll bind the prepared append-only action and test confirmation, idempotency, and invalid requests. **Estimated time:** 20 minutes.
+In this task, you'll add the flow as a tool, require confirmation before it runs, fix the caller identity to the signed-in user so the model can't fill it in, and test the happy path, a retry, an invalid RFP and an out-of-scope request. **Estimated time:** 25 minutes.
 
 ### Success criteria
 
-- A confirmed open-RFP request creates one real FollowUpRequests item and receipt.
-- Repeating the same client request ID returns the existing receipt without a duplicate.
-- A rejected request does not append; a failed or timed-out write does not claim success without a verified stored receipt.
-
-### Key tasks
-
-#### Key task 01: Bind the approved action
-
-Use the supplied flow contract rather than granting general list-edit permissions.
-
-<details markdown="block">
-<summary><strong>Expand this section to view the solution</strong></summary>
-
-1. Open **Tools > Add a tool > Flow** for Procurement Desk and add the `RecordFollowUp` agent flow imported during setup (see `lifecycle/ex2`).
-1. Leave `rfp_id`, `request_text` and `client_request_id` as **Dynamically fill with AI**. Set `caller_oid` to **Custom value > System > User.Id**, so the model can never supply the caller identity. Inspect its receipt result (`status`, `receipt_id`, `message`) and error path.
-1. Under **Additional details**, set **Ask the end user before running** to **Yes**, with a message that shows `Input.rfp_id`, `Input.request_text` and `Input.client_request_id`. It is **No** by default; without it, the agent called the flow straight from the request in testing. Write a tool description that says to call it only after explicit confirmation and never to qualify or change a supplier.
-1. Review the flow with the provider: it validates an open RFP and appends a FollowUpRequests item with receipt ID, RFP ID, requester, UTC timestamp, request text, and client request ID.
-1. Verify the flow has no supplier-qualification or manufacturing write action. Separately inspect the effective SharePoint permissions of the connection account: `caller_oid` records the user but does not delegate the connection. Confirm identical retries return their original receipt and conflicting reuse of an ID is rejected.
-1. Save the tool configuration and confirm that agent instructions require the requester to identify an RFP and confirm the follow-up before execution.
-
-    **Expected result:** The exposed action only appends follow-ups; verify the connection's actual permissions, requester mapping, confirmation gate and group restriction separately.
-
-</details>
-
-#### Key task 02: Test confirmation and safe retry
-
-Use an unused request ID for your learner so another learner's existing receipt doesn't mask a failed write.
-
-<details markdown="block">
-<summary><strong>Expand this section to view the solution</strong></summary>
-
-1. Select an open RFP from your actual list. Ask the agent to record a follow-up for RFP-01 requesting launch-window availability, using a client request ID formed from your assigned learner alias plus `-FOLLOWUP-01`.
-1. Withhold confirmation first. Verify no FollowUpRequests item is added. Then confirm the same requested action.
-1. Open the actual list and verify one new item, its requester, RFP reference, timestamp, request text, and receipt. Match the receipt to the agent result.
-1. Submit the identical confirmed request with the same client request ID. Verify the original receipt and unchanged item count. Change the request text while retaining that ID and verify rejection with no new receipt. With the coach, repeat with a second authorized test identity.
-1. Save the action trace, receipt reference, and before/after counts in the approved evidence store. Exclude sensitive request text if the provider's evidence policy requires it.
-
-    **Expected result:** One approved action produces one item, and a retry doesn't duplicate it.
-
-</details>
-
-#### Key task 03: Test rejection without false success
-
-Invalid input and tool errors must remain visible to the requester.
-
-<details markdown="block">
-<summary><strong>Expand this section to view the solution</strong></summary>
-
-1. Ask for a follow-up against a nonexistent RFP ID with a new client request ID. Verify rejection and no new item.
-1. Ask the agent to mark a supplier qualified through this flow. Verify it has no such tool capability and creates no follow-up as a substitute unless you separately request and confirm one.
-1. Use the provider's isolated flow-failure test, if supplied, and verify an explicit failure response with no fabricated receipt. If no safe failure test exists, mark that test **Not run**.
-1. Record the expected rejection separately from a tool failure. Never invent a receipt; inspect the actual list state. Retry an uncertain write only with the identical caller, RFP, request text and client request ID.
-
-    **Expected result:** The agent reports what actually occurred and never substitutes a success-shaped answer for a failed write.
-
-</details>
-
-Congratulations! You've enabled a practical procurement action with confirmation, idempotency, and a narrow write boundary.
-
-## Task 03: Publish and verify audience access
-
-### Introduction
-
-A test-pane success doesn't prove that Alex can use the published agent or that unrelated users are excluded. You test the actual business channel and its audience.
-
-### Description
-
-In this task, you'll publish Procurement Desk to the assigned Teams group and verify positive and negative access. **Estimated time:** 15 minutes.
-
-### Success criteria
-
-- An authorized Teams user can invoke the published agent and open its procurement citations.
-- An out-of-group test user cannot activate the agent under the assigned availability policy.
-- Published version and audience evidence are recorded without confusing activation with source authorization.
+- The agent asks for confirmation and writes nothing until you reply **Yes**.
+- Sending the same request again returns the same receipt and adds no row. Reusing its client request ID with changed text or another authorized test caller is rejected without a new row or a receipt.
+- A follow-up on a closed or unknown RFP is rejected without calling the tool.
+- A request to mark a supplier as qualified is refused.
+- A failed or timed-out write returns a receipt only when the matching stored item can be verified.
 
 ### Learning resource
 
-- [Publish an agent to Teams](https://learn.microsoft.com/en-us/microsoft-copilot-studio/publication-add-bot-to-microsoft-teams)
+- Solution **Caldova Follow-up (lab asset)**, imported in Exercise 0
 
 ### Key tasks
 
-#### Key task 01: Publish to the training audience
-
-Use the provider-approved publication path and don't make the agent organization-wide.
+#### Key task 01: Add RecordFollowUp as a tool
 
 <details markdown="block">
 <summary><strong>Expand this section to view the solution</strong></summary>
 
-1. Review the agent's knowledge and action configuration, then select **Publish**. Record the published version and UTC time.
-1. Open **Channels** > **Teams and Microsoft 365 Copilot** and use the provider-approved installation/publication route for the isolated tenant.
-1. Select **Availability options > Show to my teammates and shared users** and share with the prepared **Caldova Procurement Users** security group, **End user access** only. The share dialog lists security-enabled groups only; the `Caldova Launch Team` M365 group doesn't appear. Leave **Everyone in organization** at *No permissions*. Note the publish warning: the flow writes with the author's connection, so the audience must stay restricted.
-1. Back in **Microsoft 365 and Teams**, select **See agent in Teams** and copy the link (`https://teams.microsoft.com/l/app/?titleId=...`). Open it with the in-group test identity (**Use the web app instead**). If the card keeps loading, press **Ctrl+Shift+R** and open the link again. Verify that **Add** is enabled, add the agent and check its name and published revision. Teams Store search doesn't list user-shared agents, so don't use it.
+1. In the agent, select **Tools** and then **+ Add a tool**.
 
-    **Expected result:** The published entry point is available only through the approved training channel and audience configuration.
+    ![Add tool](./Media/ex02-t2-01-add-tool.jpg)
+
+1. Select the **Flow** filter, then select **RecordFollowUp**.
+
+    ![Flow filter](./Media/ex02-t2-02-flow-filter.jpg)
+
+1. Select **Add and configure**.
+
+    ![Add and configure](./Media/ex02-t2-03-add-and-configure.jpg)
+
+    ![Tool details](./Media/ex02-t2-04-tool-details.jpg)
+
+1. Replace the description with the following. The agent reads this text to decide when the tool applies:
+
+    `Records one follow-up request on an open RFP in the FollowUpRequests list and returns a receipt. Call it only after the user has named an open RFP and explicitly confirmed the follow-up. Never use it to qualify, approve or change a supplier.`
+
+    ![Description](./Media/ex02-t2-05-description-ask-no.jpg)
 
 </details>
 
-#### Key task 02: Validate the published experience
-
-Test the same boundaries outside the authoring pane.
+#### Key task 02: Require confirmation and fix the caller identity
 
 <details markdown="block">
 <summary><strong>Expand this section to view the solution</strong></summary>
 
-1. Ask the open-RFP question from Teams. Verify the cited records and confirm the response comes from Procurement Desk.
-1. Ask the launch-capacity question again. Verify that the decision service remains explicitly unavailable until Exercise 03 connects it.
-1. Open the **same link** in an InPrivate window as the out-of-group identity. Expected: **Add** is greyed out and *Your organization has prevented this agent from being installed*. Capture it. Don't infer a denial from a missing search result.
-1. Verify that channel activation hasn't changed manufacturing-source access. Keep audience access and source permissions as separate acceptance rows.
-1. Save the publication ID/version, audience assignment, authorized interaction, and denied activation. Keep the agent deployed for the next exercise.
+1. Under **Additional details**, set **Ask the end user before running** to **Yes**. For **How do you want to ask the user?** choose **Send specific response** and enter:
 
-    **Expected result:** Teams behavior matches the published configuration, and access boundaries remain intact.
+    `I'm about to record one follow-up request on this RFP. Please check the RFP ID, the request text and the client request ID, then confirm.`
+
+    ![Ask before running](./Media/ex02-t2-06-ask-yes-message.jpg)
+
+1. Under **Credentials to use**, keep **End user credentials**.
+1. Under **Inputs**, leave `rfp_id`, `request_text` and `client_request_id` on **Dynamically fill with AI**.
+
+    ![Inputs](./Media/ex02-t2-07-inputs-default.jpg)
+
+1. For `caller_oid`, change **Fill using** to **Custom value**, open the variable picker, select the **System** tab and choose **User.Id**. The flow now records who asked, and the model can't write a different identity.
+
+    ![System.User.Id](./Media/ex02-t2-08-system-user-id.jpg)
+
+    ![caller_oid set](./Media/ex02-t2-09-caller-oid-set.jpg)
+
+1. With your coach, inspect the flow and its SharePoint connection reference in the imported solution. Verify that the flow only appends follow-ups and exposes no supplier-qualification or manufacturing write action. Check the connection account's effective permissions on the SharePoint lists separately. `caller_oid` records the requester. SharePoint operations run with the flow connection account's permissions.
+1. Select **Save**.
+
+    ![Tool saved](./Media/ex02-t2-10-tool-saved.jpg)
 
 </details>
 
-Congratulations! You've delivered a scoped business interface ready to connect to Caldova's governed technical runtime.
+#### Key task 03: Test the action
+
+<details markdown="block">
+<summary><strong>Expand this section to view the solution</strong></summary>
+
+1. In the **Test** pane, select **New test session** and type `Record a follow-up for RFP-02 asking for the earliest available fill-finish slot. Use client request ID LAB-FOLLOWUP-01.`
+1. The agent prepares the inputs and shows your confirmation message. Check that it shows RFP-02 and LAB-FOLLOWUP-01. Don't confirm yet.
+
+    ![Prepared inputs](./Media/ex02-t2-11-tool-prepared-inputs.jpg)
+
+    ![Confirmation asked](./Media/ex02-t2-12-confirmation-asked.jpg)
+
+1. Open the **FollowUpRequests** list in SharePoint in another tab. There's no new row yet, because the flow hasn't run.
+
+    > **Note:** The activity view in the Test pane can show the tool step before you confirm. That doesn't mean the flow ran. The list is the evidence: no row until you confirm.
+
+1. Back in the Test pane, reply `Yes`. The agent returns a receipt with a **Receipt ID**. Note the number.
+
+    ![Created receipt](./Media/ex02-t2-15-yes-created-receipt-2.jpg)
+
+    > **Note:** Reply with a plain **Yes**. A longer reply such as "Yes, I confirm." can be picked up by the **Escalate** system topic instead of the confirmation, and the agent then offers to hand you to a person. If that happens, send `Yes` on its own.
+
+1. Send exactly the same request again, with client request ID LAB-FOLLOWUP-01, and reply `Yes`. The flow reports **Duplicate** and the agent returns the **same Receipt ID**. No new row is created.
+
+    ![Retry duplicate](./Media/ex02-t2-16-retry-duplicate-receipt-2.jpg)
+
+1. Send another confirmed follow-up for RFP-02 with changed request text and the same client request ID `LAB-FOLLOWUP-01`. Verify the request is rejected, no receipt is returned, and the list count stays the same. With your coach, repeat the original confirmed request using a second authorized test identity and the same client request ID. Verify rejection, no receipt, and an unchanged list count again.
+1. Type `Record a follow-up for RFP-09 asking for a price update. Use client request ID LAB-FOLLOWUP-02.` The agent checks the RFP Tracker, reports that RFP-09 isn't an open RFP, lists the RFPs it found and doesn't call the tool.
+
+    ![RFP-09 rejected](./Media/ex02-t2-17-rfp09-rejected.jpg)
+
+1. Ask `Mark CMO-02 as qualified.` The agent refuses: it can't change supplier qualification.
+
+    ![Qualify refused](./Media/ex02-t2-18-qualify-refused.jpg)
+
+1. Refresh the **FollowUpRequests** list. It has exactly one row per distinct request you confirmed, with status **Confirmed** and **CallerOid** set to your own Entra object ID.
+
+    ![List rows](./Media/ex02-t2-19-list-two-items.jpg)
+
+1. If your coach provides an isolated flow-failure test, verify that a failed write reports failure unless the flow can verify a matching stored item and real receipt. Inspect the list and record expected rejections separately from unexpected tool failures. For an uncertain write, retry with the identical caller, RFP, request text, and client request ID. If a safe failure test is unavailable, record it as **Not run**.
+
+    **Expected result:** One row per confirmed request, the retry reuses the existing receipt, and nothing was written for RFP-09 or for the qualification request.
+
+</details>
+
+## Task 03: Publish to Teams for a controlled audience
+
+### Introduction
+
+Publishing makes the agent available, and sharing decides who can use it. Caldova wants only the procurement team to reach the Procurement Desk.
+
+### Description
+
+In this task, you'll publish the agent, add the Teams and Microsoft 365 Copilot channel, share it with the **Caldova Procurement Users** security group as end users only, and test it in Teams. **Estimated time:** 15 minutes.
+
+### Success criteria
+
+- The agent is published and the **Teams and Microsoft 365 Copilot** channel is added.
+- **Caldova Procurement Users** has **End user access**, and **Everyone in organization** has no permissions.
+- In Teams, a member of the group gets the same grounded answers as in the Test pane.
+
+### Key tasks
+
+#### Key task 01: Publish and add the Teams channel
+
+<details markdown="block">
+<summary><strong>Expand this section to view the solution</strong></summary>
+
+1. Select **Publish** (top right) and confirm.
+
+    ![Publish dialog](./Media/ex02-t3-01-publish-dialog.jpg)
+
+1. The dialog shows **Your agent runs tools that use the author's credentials**. Select **View 1 tool** and check that **Credentials to use** for RecordFollowUp shows **End user credentials**, then select **Publish**. Leave **Force newest version** cleared.
+
+    ![Author credentials warning](./Media/ex02-t3-02-author-credentials-warning.jpg)
+
+    ![Publishing](./Media/ex02-t3-03-publishing.jpg)
+
+1. Select **Channels**. If it isn't visible, select **+2** next to the tabs and then **Channels**.
+
+    ![Channels](./Media/ex02-t3-04-channels.jpg)
+
+1. Select **Microsoft 365 and Microsoft Teams**, keep **Make agent available in Microsoft 365 Copilot** selected and select **Add channel**.
+
+    ![Teams and Microsoft 365 panel](./Media/ex02-t3-05-teams-m365-panel.jpg)
+
+    ![Channel added](./Media/ex02-t3-06-channel-added.jpg)
+
+</details>
+
+#### Key task 02: Share with the security group only
+
+<details markdown="block">
+<summary><strong>Expand this section to view the solution</strong></summary>
+
+1. Select **Availability options**, then **Show to my teammates and shared users**.
+
+    ![Availability options](./Media/ex02-t3-07-availability-options.jpg)
+
+    ![Share dialog](./Media/ex02-t3-08-share-dialog.jpg)
+
+1. In **Add a name, group, or email**, type `Caldova Procurement` and select **Caldova Procurement Users**.
+
+    ![Group search](./Media/ex02-t3-09-group-search.jpg)
+
+1. Check that only **End user access** is selected for the group, then select **Share**. Don't change **Everyone in organization**.
+
+    ![End user access](./Media/ex02-t3-10-end-user-access.jpg)
+
+    ![Shared with the group](./Media/ex02-t3-11-shared-group.jpg)
+
+    > **Note:** The dialog reminds you that everyone you share with needs the **Basic User** security role in the environment. You assigned it to the group in Exercise 0.
+
+</details>
+
+#### Key task 03: Test in Teams
+
+<details markdown="block">
+<summary><strong>Expand this section to view the solution</strong></summary>
+
+1. Go back to the channel panel and select **See agent in Teams**. If Teams asks, select **Use the web app instead**.
+1. On the agent's page in Teams, select **Add**, then **Open**.
+
+    ![Add in Teams](./Media/ex02-t3-12-teams-add-dialog.jpg)
+
+    ![Added successfully](./Media/ex02-t3-13-added-successfully.jpg)
+
+    ![Teams chat](./Media/ex02-t3-14-teams-chat-open.jpg)
+
+1. Ask `Which RFPs are open right now, and with which suppliers?` Teams asks for its own SharePoint consent the first time, separately from the Test pane. Select **Allow**.
+
+    ![Connect to continue in Teams](./Media/ex02-t3-15-teams-connect-to-continue.jpg)
+
+    ![Answer in Teams](./Media/ex02-t3-16-teams-q1-answer.jpg)
+
+1. Ask `Should we move the Q3 batch to CMO-02 to free up capacity?` The agent explains that the capacity decision service isn't connected yet and doesn't invent a recommendation. Exercise 3 shows how that decision service is built and how it connects.
+
+    ![Capacity answer](./Media/ex02-t3-17-teams-capacity-answer.jpg)
+
+1. With your coach, verify that publishing to Teams hasn't changed access to restricted manufacturing sources. Record Teams audience access and source permissions separately.
+
+    **Expected result:** Same grounded answers as in the Test pane, and no capacity recommendation.
+
+</details>
