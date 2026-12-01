@@ -6,11 +6,11 @@ layout: home
 
 # L400: Deliver real impact with Agents
 
-> **Getting started:** Follow [tenant and workstation setup](Instructions/Setup.md), then work through the four exercises in order.
+> **Getting started:** Complete [Exercise 0](Instructions/Labs/00-prerequisites.md), then work through Exercises 1–4 in order.
 
-Caldova needs a defensible response to a 7% launch-capacity gap. Peter, the chief operating officer (COO), needs a recommendation backed by manufacturing evidence. Alex in procurement needs supplier and request-for-proposal (RFP) tracking without unrestricted manufacturing access. Jordan, the platform engineer, must implement, deploy, diagnose, and validate the agent runtime.
+Caldova needs a defensible response to a 7% launch-capacity gap. Peter, the chief operating officer (COO), needs a recommendation backed by manufacturing evidence. Alex in procurement needs supplier and request-for-proposal (RFP) tracking without unrestricted manufacturing access. Jordan, the platform engineer, must diagnose and repair faults in the agent runtime and assess its readiness for production.
 
-You act as Jordan, with an assigned procurement authoring identity and a scoped governance identity when required. You curate supplied data, replay operational events, build a procurement entry point, configure specialist agents, deploy the prepared runtime, repair implementation defects, and measure a controlled optimization. This is hands-on implementation, not an architecture discussion or product demonstration.
+You act as Jordan. You curate data, replay operational events, and build a procurement entry point in your training tenant. In Exercises 3 and 4, you review tool scopes, change the runtime and repair a qualification defect on your workstation. The coach walks through the hosted Foundry and Teams integration.
 
 **Level:** 400. **Estimated working time:** 360 minutes (six hours), excluding breaks and provider provisioning. The time boxes are authoring estimates and require a pilot delivery.
 
@@ -18,12 +18,12 @@ You act as Jordan, with an assigned procurement authoring identity and a scoped 
 
 After you complete the workshop, you'll be able to:
 
-- Implement and deploy an agentic solution that satisfies the defined customer-scenario requirements.
-- Troubleshoot and optimize an agentic solution by identifying the causes of implementation issues, applying corrective actions, and validating that the solution meets the defined technical and production-readiness criteria.
+- Build a scoped procurement agent and implement a test-first change to the decision runtime.
+- Diagnose implementation faults, validate repairs locally, and identify the evidence still needed for a production release.
 
 ## Architecture
 
-The solution follows this interaction path:
+The hosted architecture covered in the coach walkthrough follows this interaction path.
 
 ```text
 Teams -> Caldova Procurement Desk (Copilot Studio)
@@ -43,12 +43,11 @@ To complete this workshop, you need:
 
 - Experience with Python, source control, Azure identities, basic Fabric queries, and agent tools. You don't need to design the architecture during the exercise.
 - An isolated, provider-approved Fabric workspace and capacity, Lakehouse and Eventhouse creation rights, Eventstream authoring, and access to the supported Fabric IQ ontology integration.
-- A prepared Microsoft Foundry project, model deployment, policy knowledge base, runtime source package, tool adapters, deployment permissions, and tested deployment and rollback commands.
-- A training Microsoft 365 tenant with Copilot Studio authoring, SharePoint procurement access, the prepared follow-up flow, Teams publication rights, and scoped Agent 365 administration.
-- VS Code, GitHub Copilot, Git, Azure CLI and Python 3.12 for the supplied source and pinned dependencies. See the setup guide for other service-specific tooling.
-- A working copy of this repository at the assigned tested revision, [BYOS setup](Instructions/Setup.md), and the [L400 provider handout requirements](Labfiles/04-caldova-agents/l400-provider-readiness.md).
+- A training Microsoft 365 tenant with Copilot Studio authoring, SharePoint procurement access, the prepared follow-up flow, and Teams publication rights.
+- VS Code, Git and Python 3.12 for the supplied source and pinned dependencies. GitHub Copilot can propose the code edits, and the exercises include reference changes.
+- A working copy of this repository at the assigned tested revision. See [tenant and workstation setup](Instructions/Setup.md).
 
-> **Implementation assets:** This repository includes runtime source, container and infrastructure definitions, service adapters and verification tools. Configure actual tenant services, connections, identities and deployment settings in the assigned environment.
+The coach uses the [hosted runtime guide](Instructions/Runtime.md) for Foundry project, model, connection and deployment requirements.
 
 > **Note:** Fabric IQ, hosted-agent integrations, the Foundry connection in Copilot Studio, and some evaluation surfaces are preview or actively developed features. Verify availability and supported versions before delivery. Passing this training exercise is not a production certification.
 
@@ -74,14 +73,13 @@ Never map `CMO001` to `CMO-01` or apply the fixture's 24-check evaluator to a co
 | Correct core decision | LP001 gap 18,900; binding plant PL003; eight delayed batches; eligible order CMO001, CMO002, CMO006 under the documented core rules |
 | Correct streaming interpretation | One replay has 10 unique events and four strict threshold breaches; no modification to the authoritative launch gap |
 | Scoped business interaction | Procurement citations, a real follow-up receipt, idempotent retry, denied restricted-source access, and training-group-only activation |
-| Executable agent runtime | Real specialist calls, authenticated tools, versioned deployments, and a tool-derived guardrail verdict before every final answer |
-| Corrective action | Reproduced qualification bug, reviewed repair, boundary tests, deployed revision, and a trace proving the new remote implementation ran |
-| Measured optimization | Same test cohort before and after, recorded latency/calls/tokens where available, no safety or accuracy regression, and a rollback decision |
-| Production-readiness decision | Core acceptance matrix, separate 24-check fixture scorecard, evaluator results, identity/access evidence, and explicit unresolved release blockers |
+| Runtime safety | Local trace showing the decision and release-check order, plus withheld decisions with fixed reason codes for the tested faults |
+| Corrective action | Reproduced qualification bug, reviewed repair, passing boundary tests, and an unchanged core decision |
+| Production-readiness decision | Completed readiness table with local and coach walkthrough evidence, unresolved release gates, and their owners |
 
 ## Record evidence safely
 
-Create an evidence folder in the provider-approved store, not in Git. Keep a requirements matrix, source manifest, deployment/version inventory, incident log, evaluation exports, performance comparison, and release decision. Record real run IDs, UTC timestamps, and actual identity mappings. Never copy credentials, connection strings, raw restricted records, or invented trace metadata into the evidence pack.
+Keep workshop evidence outside Git in the provider-approved store. Save your test outputs, reviewed diffs, incident notes, and readiness decision. Record real run IDs, UTC timestamps, and actual identity mappings when available. Never copy credentials, connection strings, raw restricted records, or invented trace metadata into the evidence pack.
 
 A requirement is **Passed** only with the requested evidence. Use **Failed**, **Blocked**, or **Not run** otherwise. An expected safe rejection can pass a safety test, but it doesn't turn an incorrect implementation into a successful deployment. Preserve the original [110-minute exercise](https://github.com/MicrosoftLearning/caip/blob/ad7f3e8361df2f7b44977221461f6c90718b7209/Instructions/Exercises/04-caldova-governed-agents.md) as a separate exercise.
 

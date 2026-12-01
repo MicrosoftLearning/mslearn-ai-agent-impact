@@ -14,7 +14,15 @@ Complete this exercise **before class**. Every later exercise depends on it. Not
 - A **Windows 11 Pro or Enterprise** computer where you're a **local administrator**.
 - The **admin account of your assigned, isolated lab tenant**. It must be a Fabric administrator and must be able to create Microsoft 365 groups.
 - An **Azure subscription in that tenant** where you can create resources. The script creates a Fabric capacity F2 there, which costs about **USD 0.36 per hour while it runs** and nothing while it's paused.
-- A **Power Platform environment** in that tenant with Dataverse (the default environment of a lab tenant is fine).
+- A **Power Platform environment** in that tenant with Dataverse, where you hold the **System Administrator** role. If you have none, see [Troubleshooting](#troubleshooting).
+
+### Before you run the setup
+
+These three checks take two minutes and prevent most setup failures:
+
+1. **Activate your admin role.** If your tenant uses Privileged Identity Management, open **https://entra.microsoft.com > Identity governance > Privileged Identity Management > My roles**, activate **Global Administrator** and wait two minutes. An eligible role that isn't activated doesn't count.
+1. **Open Fabric once.** Open **https://app.fabric.microsoft.com** with the tenant admin account and accept the free account if asked. Until you do, the capacity and the workspace can't be created for that account.
+1. **Use Windows PowerShell.** The setup runs in Windows PowerShell 5.1, which is part of Windows. Don't start it from the Visual Studio Code terminal, from PowerShell 7 or from a Command Prompt opened inside either of them.
 
 > **Note:** Use the same account for every sign-in. If you see a **Pick an account** page, choose the tenant admin account, not your corporate one.
 
@@ -25,7 +33,7 @@ Complete this exercise **before class**. Every later exercise depends on it. Not
 
 ## Step 2: Run the setup
 
-1. In the extracted folder, double-click **Start-CaldovaSetup.cmd**.
+1. In the extracted folder, double-click **Start-CaldovaSetup.cmd**. To start it from a terminal instead, open **Windows PowerShell** from the Start menu, go to the folder and run `.\Start-CaldovaSetup.cmd`.
 
     If Windows shows **Windows protected your PC**, select **More info**, then **Run anyway**. If Windows asks whether the app can make changes to your device, select **Yes** (it installs Git, Python or Visual Studio Code if they're missing).
 
@@ -50,7 +58,7 @@ Complete this exercise **before class**. Every later exercise depends on it. Not
         OK      Flow solution file           CaldovaFollowUp_1_0_0_2.zip
     ```
 
-    Any line that shows **MANUAL** or **FAIL** names the part of this exercise to do by hand (see [Manual steps](#manual-steps) below). Fix it, then run `Start-CaldovaSetup.cmd` again.
+    Any line that shows **MANUAL** or **FAIL** names the part of this exercise that needs attention. Check [Troubleshooting](#troubleshooting) first, then run `Start-CaldovaSetup.cmd` again. The setup skips what is already done, so a second run is quick. If the same step fails twice, do that part by hand (see [Manual steps](#manual-steps)).
 
 ## Step 3: Import the flow (3 minutes)
 
@@ -80,6 +88,29 @@ The Ontology tenant setting can take up to an hour to apply after the script tur
 1. If it doesn't, wait 15 minutes and try again. If it still doesn't appear, tell your coach. Don't change other tenant settings.
 
 You're ready for Exercise 1.
+
+## Troubleshooting
+
+Find the message you see, apply the fix, then run `Start-CaldovaSetup.cmd` again.
+
+| What you see | Fix |
+|---|---|
+| `No repository with the name 'PSGallery' was found`, or a module `failed to download` | On a Microsoft-managed computer the PowerShell Gallery is blocked. In **Windows PowerShell**, run the two `Install-Module` commands below this table. |
+| `The 'Get-PackageProvider' command was found in the module 'PackageManagement', but the module could not be loaded` | The setup was started from PowerShell 7 or the Visual Studio Code terminal. Close that window, open **Windows PowerShell** from the Start menu, run the two `Install-Module` commands below this table, then run the setup there. |
+| `Unable to install, multiple modules matched` | More than one module source is registered. Run the two `Install-Module` commands below this table. |
+| **Fabric tenant settings** shows **MANUAL**, or a message says you aren't a Fabric administrator | Activate **Global Administrator** (see [Before you run the setup](#before-you-run-the-setup)), run `Disconnect-AzAccount`, then run the setup again so it signs in with the new role. |
+| The capacity or the workspace fails with an authorization error (401 or 403) | Open **https://app.fabric.microsoft.com** once with the tenant admin account and accept the free account. |
+| Your account is only **Global Reader** in the tenant | The tenant was requested as a user subscription. Sign in with the tenant's admin account instead, or ask your coach which tenant type to request. |
+| Everything is **OK** except **SharePoint lists and group** | The Microsoft Graph module didn't install. Run the second `Install-Module` command below this table and run the setup again, or do [Part E](#part-e-prepare-the-procurement-assets-for-exercise-2) by hand. |
+| In Power Apps, **Import solution** is missing | Your account lacks the **System Administrator** role in that environment: open **https://admin.powerplatform.microsoft.com > Manage > Environments**, select the environment, then **Users > See all**, select your account, **Manage security roles**, select **System Administrator** and **Save**. If the environment has no Dataverse at all, select **New** on the **Environments** page, choose type **Developer**, set **Add a Dataverse data store** to **Yes** and import into that environment. |
+| The browser console refuses the script you paste in Part E | Type `allow pasting` in the console, press **Enter**, then paste again. |
+
+The two commands for a Microsoft-managed computer (on another computer, leave out `-Repository azure-powershell`):
+
+```powershell
+Install-Module Az.Accounts -Scope CurrentUser -Repository azure-powershell -Force -AllowClobber
+Install-Module Microsoft.Graph.Authentication -Scope CurrentUser -Repository azure-powershell -Force -AllowClobber
+```
 
 ## Manual steps
 
@@ -269,7 +300,7 @@ Exercises 1, 3 and 4 run scripts from the lab repository. You need Git, Python 3
 
 Exercise 2 uses a SharePoint site with three lists, a ready-made **RecordFollowUp** flow and a security group for the agent's audience. They take about 10 minutes and use the files in `lifecycle/ex2` of the repository. Your coach confirms before class whether your cohort does Exercise 2.
 
-1. Create the SharePoint site, the three lists and their sample rows: follow **Step 1** in `lifecycle/ex2/README.md`. It runs in your browser's developer console (**F12 > Console**), signed in as the tenant admin. When it finishes, the site **Caldova Launch Team** exists.
+1. Create the SharePoint site, the three lists and their sample rows: follow **Step 1** in `lifecycle/ex2/README.md`. It runs in your browser's developer console (**F12 > Console**), signed in as the tenant admin: type `allow pasting` and press **Enter** before you paste the script, run `step1()` on `https://<tenant>.sharepoint.com`, then open `https://<tenant>.sharepoint.com/sites/CaldovaLaunchTeam` and run `step2()`, `step3()` and `step4()` there. When it finishes, the site **Caldova Launch Team** exists.
 
     ![Caldova Launch Team site](./Media/ex00-e-01-site-created.jpg)
 
@@ -284,7 +315,11 @@ Exercise 2 uses a SharePoint site with three lists, a ready-made **RecordFollowU
 1. Build the flow solution with the IDs of your two lists (**Step 2** in the README; you find each list ID in **List settings**, in the browser address bar after `List=`):
 
     ```powershell
-    .\.venv\Scripts\python.exe .\lifecycle\ex2\build_recordfollowup_solution.py --site https://<tenant>.sharepoint.com/sites/CaldovaLaunchTeam --rfp-list <RFP Tracker list ID> --fur-list <FollowUpRequests list ID> --out CaldovaFollowUp_1_0_0_2.zip
+    .\.venv\Scripts\python.exe .\lifecycle\ex2\build_recordfollowup_solution.py `
+      --site https://<tenant>.sharepoint.com/sites/CaldovaLaunchTeam `
+      --rfp-list <RFP Tracker list ID> `
+      --fur-list <FollowUpRequests list ID> `
+      --out CaldovaFollowUp_1_0_0_2.zip
     ```
 
 1. Open **https://make.powerapps.com**, check the environment at the top right, select **Solutions > Import solution > Browse**, pick `CaldovaFollowUp_1_0_0_2.zip` and select **Next**.
