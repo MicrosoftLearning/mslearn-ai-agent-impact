@@ -2,9 +2,46 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from .contracts import DecisionRequest, fingerprint
 from .core import POLICY_ID, SourceError
 from .trace import RunTrace
+
+LOG = logging.getLogger(__name__)
+
+# Fixed, user-safe reason codes for a withheld decision. Error text never reaches the caller.
+REASONS = {
+    'source-or-specialist-conflict': 'A source or specialist result did not match the trusted core snapshot.',
+    'pre-guardrail-timeout': 'Source or specialist evidence timed out before the release check.',
+    'pre-guardrail-error': 'Source or specialist evidence could not be obtained.',
+    'guardrail-timeout': 'The independent release check timed out.',
+    'guardrail-unavailable': 'The independent release check could not run.',
+    'guardrail-missing-verdict': 'The independent release check returned no verdict.',
+    'guardrail-rejected': 'The independent release check rejected the draft.',
+    'guardrail-mismatch': 'The release verdict did not match the profile, policy, source version or draft.',
+    'evidence-store-unavailable': 'The evidence store is unavailable.',
+}
+
+
+def withheld_reason(retained: dict, verdict) -> str:
+    """Map runtime state (never model text) to one fixed reason code."""
+    pre = retained.get('pre_guardrail_error_type')
+    if pre == 'SourceError':
+        return 'source-or-specialist-conflict'
+    if pre == 'TimeoutError':
+        return 'pre-guardrail-timeout'
+    if pre:
+        return 'pre-guardrail-error'
+    post = retained.get('guardrail_error_type')
+    if post == 'TimeoutError':
+        return 'guardrail-timeout'
+    if post:
+        return 'guardrail-unavailable'
+    if not isinstance(verdict, dict):
+        return 'guardrail-missing-verdict'
+    if verdict.get('ran') is True and verdict.get('passed') is False:
+        return 'guardrail-rejected'
+    return 'guardrail-mismatch'
 
 
 def summary(proposal: dict, signals: dict) -> str:
@@ -85,14 +122,21 @@ class Orchestrator:
                 status, answer = 'Ready for review', summary(proposal, signals)
         except Exception as error:
             retained['guardrail_error_type'] = type(error).__name__
-        record = {'status':status, 'profile':'core', 'proposal':proposal, 'operational_signals':signals,
-                  'guardrail':verdict, 'trace':trace.export(), 'specialist_evidence':retained}
+        reason = None if status == 'Ready for review' else withheld_reason(retained, verdict)
+        if reason:
+            answer = f'Decision withheld ({reason}): {REASONS[reason]} Escalate to the data owner for review.'
+            LOG.warning('Decision withheld run_id=%s reason=%s revision=%s', trace.run_id, reason, self.cfg.revision)
+        record = {'status':status, 'reason':reason, 'profile':'core', 'proposal':proposal,
+                  'operational_signals':signals, 'guardrail':verdict, 'trace':trace.export(),
+                  'specialist_evidence':retained}
         # Withhold positive output if durable evidence cannot be written.
         try:
             receipt = await self.evidence.save(trace.run_id, record)
         except Exception:
-            return {'status':'Needs review', 'run_id':trace.run_id,
+            LOG.warning('Decision withheld run_id=%s reason=evidence-store-unavailable revision=%s',
+                        trace.run_id, self.cfg.revision)
+            return {'status':'Needs review', 'reason':'evidence-store-unavailable', 'run_id':trace.run_id,
                     'summary':'Decision withheld: the evidence store is unavailable.', 'live_verified':False}
-        return {'status':status, 'run_id':trace.run_id, 'summary':answer, 'evidence':receipt,
+        return {'status':status, 'reason':reason, 'run_id':trace.run_id, 'summary':answer, 'evidence':receipt,
                 'live_verified':self.mode == 'cloud' and status == 'Ready for review',
                 'provisional':True, 'final_procurement_approval':False}

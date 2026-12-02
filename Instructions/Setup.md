@@ -2,9 +2,9 @@
 
 ## Current release gate
 
-This repository supplies the Caldova workshop source, supporting assets and configuration examples.
-Do not start a task whose required live component is missing, and do not count an
-offline result as a deployed workflow.
+Start with [Exercise 0](Labs/00-prerequisites.md) for Windows and tenant setup.
+Exercises 1 and 2 use the training tenant. The code changes and tests in Exercises 3 and 4
+run locally, and the coach walks through the hosted Foundry and Teams integration.
 
 The lab uses the learner's authorized tenant and subscriptions. Permissions and
 entitlements are prerequisites for each engineer's tenant.
@@ -47,6 +47,8 @@ The original L300 integration README is retained as background for the fixture. 
 L400 instructions, core contract and this setup guide take precedence.
 
 ## Local environment record
+
+For the hosted runtime walkthrough, use the environment record below.
 
 Copy `config/lab.example.json` to `config/lab.local.json` and record only actual values.
 The local file is ignored by Git. Empty fields mean **not configured**, not a default.
@@ -98,24 +100,19 @@ their Copilot Studio knowledge and tool configuration hands-on.
 
 ## Build and validate the supplied runtime
 
-Follow [Build and operate the L400 runtime](Runtime.md). The repository supplies the
-implementation, three infrastructure templates, immutable image build, source adapters,
-SDK harness, action definition generator and evidence/recovery commands. Actual models,
-quota, delegated connections, consent, selected-list grants, Studio publishing and channel
-access must be configured and verified in the assigned tenant. The six-hour estimate
-excludes prerequisite provisioning and does not yet include a measured full-runtime pilot.
+For the hands-on runtime tasks, use the local commands in
+[Exercise 3](Labs/03-agent-runtime.md) and [Exercise 4](Labs/04-production-readiness.md).
 
-Use the [readiness contract](../Labfiles/04-caldova-agents/l400-provider-readiness.md)
-as the acceptance specification. D0-D4 use actual captured runtime checkpoints plus external service exports, **not
-preexisting cloud snapshots**. The word provider in retained instructions means the assigned
-administrator or setup owner, not a preprovisioned Skillable lab.
+For the coach walkthrough, see [Build and operate the L400 runtime](Runtime.md) for the
+deployment, identities, connections, and runtime evidence. The
+[readiness contract](../Labfiles/04-caldova-agents/l400-provider-readiness.md) specifies
+the evidence needed for a hosted release.
 
 ## Preserve the learner work
 
 Do not precomplete Lakehouse curation, event replay, ontology binding, Procurement Desk
-configuration, orchestration repair, remote deployment validation, the qualification
-repair, measured optimization, or the final readiness decision. Recovery assets may
-restore a failed stage, but restored work must be labeled as such.
+configuration, the release-gate change, the qualification repair, or the final readiness
+decision. Recovery assets may restore a failed stage. Label restored work in your evidence.
 
 ## What a local pass means
 

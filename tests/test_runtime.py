@@ -95,6 +95,40 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.cfg.fault_mode = fault
             self.assertEqual((await self.run_request())['status'],'Needs review')
 
+    async def test_withheld_decision_has_safe_reason_code_and_log(self):
+        from runtime.orchestrator import REASONS
+        cases = [
+            ('source-or-specialist-conflict', lambda: setattr(self.source.load, 'side_effect',
+                                                              SourceError('secret table detail'))),
+            ('guardrail-rejected', lambda: self.verdict.update(passed=False)),
+            ('guardrail-mismatch', lambda: self.verdict.update(source_version='stale')),
+            ('guardrail-missing-verdict', lambda: setattr(self.cfg, 'fault_mode', 'missing-verdict')),
+            ('guardrail-timeout', lambda: setattr(self.cfg, 'fault_mode', 'timeout')),
+        ]
+        for reason, apply in cases:
+            with self.subTest(reason=reason):
+                self.setUp()
+                apply()
+                with self.assertLogs('runtime.orchestrator', level='WARNING') as logs:
+                    result = await self.run_request()
+                self.assertEqual(result['status'], 'Needs review')
+                self.assertEqual(result['reason'], reason)
+                self.assertIn(REASONS[reason], result['summary'])
+                self.assertNotIn('secret table detail', json.dumps(result))
+                self.assertNotIn('18,900', result['summary'])
+                self.assertIn(f'reason={reason}', ''.join(logs.output))
+                self.assertEqual(self.store.save.call_args.args[1]['reason'], reason)
+
+    async def test_evidence_outage_reports_reason(self):
+        self.store.save.side_effect = TimeoutError()
+        result = await self.run_request()
+        self.assertEqual(result['reason'], 'evidence-store-unavailable')
+
+    async def test_released_decision_has_no_reason(self):
+        result = await self.run_request()
+        self.assertEqual(result['status'], 'Ready for review')
+        self.assertIsNone(result['reason'])
+
     async def test_internal_only_skips_cmo_and_keeps_guardrail(self):
         # Explicit control-flow double, not a change to core CSVs or a live capacity claim.
         expected = copy.deepcopy(self.expected)

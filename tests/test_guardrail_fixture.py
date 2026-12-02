@@ -80,7 +80,7 @@ class GuardrailTests(unittest.IsolatedAsyncioTestCase):
 
 
 class FixtureTests(unittest.IsolatedAsyncioTestCase):
-    async def run_fixture(self,case_id,repaired=False):
+    async def run_fixture(self,case_id,repaired=False,qualification=None):
         cfg = SimpleNamespace(revision='test123',runtime_identity_oid='test-identity')
         store = SimpleNamespace(save=AsyncMock(return_value={'blob':'test','sha256':'test'}))
         team = SimpleNamespace()
@@ -97,15 +97,19 @@ class FixtureTests(unittest.IsolatedAsyncioTestCase):
             calls.append('guardrail')
             return {**await operation(),'sdk_session_id':'test','tool_call_id':'test'}
         with patch('runtime.fixture.sdk_validate',sdk):
-            if repaired:
-                with patch.object(service.capacity,'qualification_issue',service.gxp.qualification_issue):
+            if repaired or qualification:
+                with patch.object(service.capacity,'qualification_issue',qualification or service.gxp.qualification_issue):
                     result = await service.run(FixtureRequest(case_id=case_id),'test-caller')
             else:
                 result = await service.run(FixtureRequest(case_id=case_id),'test-caller')
         return result,calls
 
     async def test_starter_is_rejected_by_independent_policy(self):
-        result,calls = await self.run_fixture('external-support')
+        # Pin the starter defect here (status checked, expiry ignored) so this test keeps
+        # proving the independent guardrail after the learner repairs qualification.py.
+        def starter(cmo,required_through):
+            return None if cmo.get('qualification_status') == 'Approved' else 'Qualification status is not Approved'
+        result,calls = await self.run_fixture('external-support',qualification=starter)
         self.assertEqual(result['status'],'Needs review')
         self.assertFalse(result['guardrail']['passed'])
         self.assertEqual(calls,['capacity','cmo','coo','guardrail'])

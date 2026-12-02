@@ -1,5 +1,7 @@
 # Ex2 setup assets (procurement entry point)
 
+> **For lab developers and coaches.** In class, `Start-CaldovaSetup.cmd` (Exercise 0, Step 2) creates these assets. Learners use this page only where Exercise 0 **Manual steps, Part E** points to it (steps 1 and 2 below). The lab doesn't need `pac` or NuGet.
+
 Ex2 assumes a prepared SharePoint site, a RecordFollowUp flow and a Teams audience group.
 None of them exist in a fresh tenant. These assets create them in a few minutes so class
 time goes to the agent work: knowledge, tool, confirmation gate and access boundary.
